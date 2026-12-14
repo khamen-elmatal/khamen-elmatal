@@ -1,0 +1,24 @@
+{
+  "name": "khamen-elmatal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "لعبة خمّن المثل — لعبة أمثال مصرية متعددة اللاعبين مع شات مدمج (نموذج أولي)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "capture": "node test/capture.js",
+    "video": "bash tools/make-video.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.1.0",
+    "socket.io-client": "^4.8.4"
+  }
+}
