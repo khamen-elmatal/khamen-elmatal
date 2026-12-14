@@ -8,7 +8,8 @@
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "capture": "node test/capture.js",
-    "video": "bash tools/make-video.sh"
+    "video": "bash tools/make-video.sh",
+    "capture:admin": "node test/capture-admin.js"
   },
   "engines": {
     "node": ">=18"

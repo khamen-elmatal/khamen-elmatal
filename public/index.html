@@ -13,7 +13,7 @@
     <!-- ١) شاشة الدخول -->
     <section id="view-join" class="view active">
       <div class="join-card">
-        <div class="logo" aria-hidden="true"><span>؟</span></div>
+        <div class="logo" id="join-logo" aria-hidden="true"><span>؟</span></div>
         <h1>خمّن المثل</h1>
         <p class="tagline">مثل مصري ناقص كلمة… أول واحد يكتبها ياخد الجولة</p>
         <form id="join-form" autocomplete="off">
@@ -44,6 +44,9 @@
         <div class="timer" id="timer"><span id="timer-num">30</span><small>ث</small></div>
       </header>
       <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+
+      <!-- kill switch من شاشة الأدمن -->
+      <div class="paused-banner" id="paused-banner" hidden>اللعبة متوقفة مؤقتًا من الإدارة</div>
 
       <div class="proverb-card">
         <div class="proverb" id="proverb">…</div>

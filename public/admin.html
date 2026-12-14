@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FBF3E3">
+  <meta name="robots" content="noindex, nofollow">
+  <title>لوحة الأدمن — خمّن المثل</title>
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div class="shell">
+
+    <header class="bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">؟</span>
+        <div>
+          <h1>لوحة الأدمن</h1>
+          <p>خمّن المثل</p>
+        </div>
+      </div>
+      <div class="bar-actions">
+        <span class="who" id="who"></span>
+        <button class="btn ghost small" id="logout-btn" type="button" hidden>خروج</button>
+      </div>
+    </header>
+
+    <!-- تسجيل الدخول -->
+    <section class="card login-card" id="login-view">
+      <h2>دخول الأدمن</h2>
+      <p class="hint">الاسم وكلمة السر بييجوا من متغيرات البيئة:</p>
+      <p class="hint vars"><code>ADMIN_USER</code> <code>ADMIN_PASSWORD</code></p>
+      <form id="login-form" autocomplete="off">
+        <label for="admin-user">اسم المستخدم</label>
+        <input id="admin-user" type="text" autocomplete="username" required>
+        <label for="admin-pass">كلمة السر</label>
+        <input id="admin-pass" type="password" autocomplete="current-password" required>
+        <button class="btn primary" type="submit" id="login-btn">دخول</button>
+        <p class="msg error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- اللوحة -->
+    <main id="dash-view" hidden>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>مفتاح الإيقاف</h2>
+          <span class="state" id="kill-state">شغال عادي</span>
+        </div>
+        <div class="switch-actions">
+          <button class="btn ghost" type="button" data-mode="off">تشغيل عادي</button>
+          <button class="btn warn" type="button" data-mode="entry">قفل الدخول</button>
+          <button class="btn danger" type="button" data-mode="full">إيقاف كامل</button>
+        </div>
+        <p class="hint" id="kill-hint">الدخول مفتوح واللعب شغال.</p>
+      </section>
+
+      <section class="stats" id="stats"></section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>الأوض الشغالة</h2>
+          <span class="stamp" id="rooms-stamp"></span>
+        </div>
+        <div id="rooms" class="rooms"></div>
+        <p class="hint empty" id="rooms-empty" hidden>مفيش أوض شغالة دلوقتي.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>لوج البلاغات</h2>
+          <div class="head-actions">
+            <span class="stamp" id="reports-stamp"></span>
+            <button class="btn ghost small" type="button" id="reports-refresh">تحديث</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="reports" id="reports-table">
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>الأوضة</th>
+                <th>اللي بلّغ</th>
+                <th>على مين</th>
+                <th>الرسالة</th>
+              </tr>
+            </thead>
+            <tbody id="reports-body"></tbody>
+          </table>
+        </div>
+        <p class="hint empty" id="reports-empty" hidden>مفيش بلاغات لسه.</p>
+        <p class="hint" id="reports-file"></p>
+      </section>
+
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

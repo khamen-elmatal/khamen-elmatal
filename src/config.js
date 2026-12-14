@@ -26,6 +26,21 @@ const config = {
   // أوضة فاضية/سايبة من غير حركة بتتشال بعد المدة دي
   IDLE_ROOM_MS: Number(process.env.IDLE_ROOM_MS || 30 * 60 * 1000),
 
+  // مدة منع اللاعب المطرود من الرجوع (بالمعرّف أو بالاسم)
+  KICK_TTL_MS: Number(process.env.KICK_TTL_MS || 10 * 60 * 1000),
+
+  // ---------- الأدمن ----------
+  // كلمة السر والاسم من البيئة بس — مفيش قيم افتراضية في الكود.
+  // من غير ADMIN_USER و ADMIN_PASSWORD، شاشة الأدمن بتفضل مقفولة.
+  ADMIN_USER: process.env.ADMIN_USER || '',
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
+  ADMIN_SESSION_MS: Number(process.env.ADMIN_SESSION_MS || 12 * 60 * 60 * 1000), // ١٢ ساعة
+  ADMIN_MAX_ATTEMPTS: Number(process.env.ADMIN_MAX_ATTEMPTS || 5),              // ٥ محاولات…
+  ADMIN_LOGIN_WINDOW_MS: Number(process.env.ADMIN_LOGIN_WINDOW_MS || 5 * 60 * 1000), // …في ٥ دقايق
+  ADMIN_LOCKOUT_MS: Number(process.env.ADMIN_LOCKOUT_MS || 15 * 60 * 1000),      // وقفل مؤقت بعدها
+  // كوكي Secure بيتفعّل لوحده على HTTPS؛ تقدر تجبره بـ ADMIN_COOKIE_SECURE=1
+  ADMIN_COOKIE_SECURE: process.env.ADMIN_COOKIE_SECURE === '1',
+
   CHAT_LIMIT: 120,
   PORT: Number(process.env.PORT || 3000),
   // ترتيب الأمثال عشوائي في كل لعبة. SHUFFLE=0 يخلي الترتيب زي ملف proverbs.json (مفيد للاختبار).

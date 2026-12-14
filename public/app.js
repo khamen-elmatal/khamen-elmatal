@@ -88,7 +88,7 @@
     var input = $('guess-input');
     var text = (input.value || '').trim();
     if (!text) return;
-    if (!state || state.phase !== 'playing') return;
+    if (!state || state.phase !== 'playing' || state.paused) return;
     socket.emit('chat:guess', text);
     input.value = '';
     input.focus();
@@ -204,6 +204,10 @@
     $('proverb').innerHTML = proverbHtml(state.prompt, state.answerLength);
     $('proverb-hint').textContent = state.hint || '';
 
+    // kill switch: السيرفر بيقول إن اللعب واقف
+    var pausedBanner = $('paused-banner');
+    if (pausedBanner) pausedBanner.hidden = !state.paused;
+
     renderScores();
     renderChat();
     renderTimer();
@@ -217,9 +221,11 @@
     if (finished) renderFinal();
 
     var composer = $('guess-form');
-    var open = state.phase === 'playing';
+    var open = state.phase === 'playing' && !state.paused;
     composer.classList.toggle('off', !open);
-    $('guess-input').placeholder = open ? 'اكتب تخمينك هنا…' : 'استنى الجولة الجاية…';
+    $('guess-input').placeholder = state.paused
+      ? 'اللعبة متوقفة مؤقتًا…'
+      : (open ? 'اكتب تخمينك هنا…' : 'استنى الجولة الجاية…');
     if (open) $('guess-input').focus();
   }
 
@@ -322,7 +328,8 @@
 
   function renderTimer() {
     if (ticker) { clearInterval(ticker); ticker = null; }
-    if (state.phase !== 'playing' || !state.endsAt) {
+    // واللعب واقف العداد بيسيب آخر رقم زي ما هو بدل ما ينزل لصفر
+    if (state.phase !== 'playing' || !state.endsAt || state.paused) {
       $('timer').classList.remove('low');
       $('progress-bar').classList.remove('low');
       return;
@@ -399,6 +406,23 @@
       board.appendChild(li);
     });
   }
+
+  // مدخل مخفي للأدمن: ضغطة طويلة على اللوجو في شاشة الدخول
+  (function adminEntry() {
+    var logo = $('join-logo');
+    if (!logo) return;
+    var pressTimer = null;
+    var start = function () {
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () { window.location.href = '/admin'; }, 900);
+    };
+    var cancel = function () { clearTimeout(pressTimer); };
+    logo.addEventListener('pointerdown', start);
+    logo.addEventListener('pointerup', cancel);
+    logo.addEventListener('pointerleave', cancel);
+    logo.addEventListener('pointercancel', cancel);
+    logo.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  })();
 
   // اسم محفوظ من آخر مرة
   if (myName) $('name-input').value = myName;

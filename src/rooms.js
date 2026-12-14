@@ -42,6 +42,11 @@ class Rooms {
     this.blocks = new Map(); // clientId -> Set(clientId)  (البلوك في الاتجاهين)
     this.seq = 0;
     this.sweep = null;
+    // طرد من الأدمن: اللاعب (بمعرّفه أو باسمه) مايقدرش يرجع على طول
+    this.kicks = new Map();     // clientId -> وقت انتهاء الطرد
+    this.kickNames = new Map(); // اسم مطبّع -> وقت انتهاء الطرد
+    // مفتاح الإيقاف: off | entry (الدخول مقفول) | full (الدخول مقفول واللعب واقف)
+    this.killSwitch = 'off';
     this.startSweep();
   }
 
@@ -111,6 +116,16 @@ class Rooms {
     const nameCheck = this.mod.checkName(name);
     if (!nameCheck.ok) return reject(nameCheck.error);
     const cleanNameValue = nameCheck.name || name;
+    const clientId = this.clientIdOf(socket, p.clientId);
+
+    // kill switch: الدخول مقفول مؤقتًا من شاشة الأدمن
+    if (this.killSwitch !== 'off') {
+      return reject('الدخول مقفول مؤقتًا — جرب تاني بعد شوية');
+    }
+
+    // اللاعب اللي الأدمن طرده مايدخلش على طول بنفس المعرّف ولا بنفس الاسم
+    const ban = this.kickStatus(clientId, cleanNameValue);
+    if (ban) return reject(ban);
 
     // نفس الاتصال داخل قبل كده؟ نرجّعه لنفس الأوضة بدل ما ندخله أوضة تانية.
     const current = this.roomOf(socket);
@@ -120,7 +135,6 @@ class Rooms {
       return current;
     }
 
-    const clientId = this.clientIdOf(socket, p.clientId);
     let room = this.pickRoom(clientId, cleanNameValue);
     if (!room) room = this.createRoom();
     this.addPlayer(room, socket, cleanNameValue, clientId);
@@ -251,6 +265,7 @@ class Rooms {
       room.timers.autoStart = null;
       if (!this.rooms.has(room.code)) return;
       if (room.phase !== 'lobby') return;
+      if (room.paused) return;
       if (room.players.size < this.minPlayers) return;
       this.begin(room);
     }, this.autoStartMs);
@@ -261,6 +276,7 @@ class Rooms {
   begin(room) {
     if (!this.rooms.has(room.code)) return;
     if (room.phase !== 'lobby') return;
+    if (room.paused) return;
     if (room.players.size < this.minPlayers) return;
     clearTimeout(room.timers.autoStart);
     room.timers.autoStart = null;
@@ -278,6 +294,7 @@ class Rooms {
 
   startRound(room) {
     if (!this.rooms.has(room.code)) return;
+    if (room.paused) return;
     room.roundIndex += 1;
     if (room.roundIndex > this.cfg.TOTAL_ROUNDS) return this.finish(room);
 
@@ -305,6 +322,12 @@ class Rooms {
     const player = room.players.get(socket.id);
     if (!player) return;
     room.lastActivity = Date.now();
+
+    // kill switch كامل: اللعب واقف، فالتخمينات مش بتتحسب
+    if (room.paused) {
+      this.notify(socket, { kind: 'paused', text: 'اللعبة متوقفة مؤقتًا من الإدارة' });
+      return;
+    }
 
     const text = cleanText(rawText);
     if (!text) return;
@@ -514,6 +537,204 @@ class Rooms {
     this.broadcast(room);
   }
 
+  // ---------- الأدمن ----------
+
+  get kickTtlMs() {
+    const v = Number(this.cfg.KICK_TTL_MS);
+    return Number.isFinite(v) && v > 0 ? v : 10 * 60 * 1000;
+  }
+
+  socketById(id) {
+    const sockets = this.io && this.io.sockets && this.io.sockets.sockets;
+    if (!sockets || typeof sockets.get !== 'function') return null;
+    return sockets.get(id) || null;
+  }
+
+  /** ليه اللاعب ده مايدخلش دلوقتي؟ null يعني مفيش مشكلة. */
+  kickStatus(clientId, name) {
+    const now = Date.now();
+    const byId = this.kicks.get(clientId);
+    if (byId && byId > now) return 'أنت متطرد من الأوض — استنى شوية وجرب تاني';
+    const byName = this.kickNames.get(normalizeArabic(name || ''));
+    if (byName && byName > now) return 'الاسم ده متطرد من الأوض — استنى شوية أو اختار اسم تاني';
+    return null;
+  }
+
+  /**
+   * طرد لاعب: بيتشال من الأوضة فورًا، وبيتمنع من الرجوع بنفس المعرّف
+   * أو بنفس الاسم لمدة kickTtlMs (افتراضي ١٠ دقايق).
+   */
+  kick(options) {
+    const p = options || {};
+    const room = this.rooms.get(String(p.roomCode || '').toUpperCase());
+    if (!room) return { ok: false, error: 'الأوضة دي مش موجودة' };
+
+    const wanted = String(p.playerId || '');
+    const player = room.players.get(wanted)
+      || [...room.players.values()].find((x) => x.clientId === wanted || x.name === wanted);
+    if (!player) return { ok: false, error: 'اللاعب ده مش موجود في الأوضة' };
+
+    const until = Date.now() + this.kickTtlMs;
+    this.kicks.set(player.clientId, until);
+    this.kickNames.set(normalizeArabic(player.name), until);
+
+    room.players.delete(player.id);
+    room.lastActivity = Date.now();
+    this.pushSystem(room, `${player.name} اتطرد من الأوضة`);
+
+    const socket = this.socketById(player.id);
+    if (socket) {
+      try {
+        socket.emit('notice', { kind: 'kicked', text: 'الإدارة طلعتك من الأوضة' });
+      } catch (error) {
+        console.error(`[admin] مقدرتش أبعت إشعار الطرد: ${error.message}`);
+      }
+    }
+    this.broadcast(room);
+
+    if (room.players.size === 0) {
+      this.destroy(room);
+    } else {
+      if (room.phase !== 'lobby' && room.phase !== 'finished' && room.players.size < this.minPlayers) {
+        this.finish(room);
+      }
+      this.scheduleAutoStart(room);
+    }
+
+    if (socket && typeof socket.disconnect === 'function') {
+      try {
+        socket.disconnect(true);
+      } catch (error) {
+        console.error(`[admin] مقدرتش أقطع اتصال اللاعب: ${error.message}`);
+      }
+    }
+
+    return { ok: true, name: player.name, roomCode: room.code, until: new Date(until).toISOString() };
+  }
+
+  /** شيل رسالة من شات أوضة (بأمر من الأدمن). */
+  deleteMessage(options) {
+    const p = options || {};
+    const room = this.rooms.get(String(p.roomCode || '').toUpperCase());
+    if (!room) return { ok: false, error: 'الأوضة دي مش موجودة' };
+
+    const id = String(p.messageId || '');
+    const index = room.chat.findIndex((m) => m.id === id);
+    if (index === -1) return { ok: false, error: 'الرسالة دي مش موجودة' };
+
+    const [removed] = room.chat.splice(index, 1);
+    room.lastActivity = Date.now();
+    this.broadcast(room);
+    return {
+      ok: true,
+      message: {
+        id: removed.id,
+        kind: removed.kind,
+        name: removed.name || null,
+        text: removed.text,
+        at: removed.at,
+      },
+    };
+  }
+
+  /** كل الأوض واللاعبين والرسايل — لشاشة الأدمن بس. */
+  adminRooms() {
+    return [...this.rooms.values()].map((room) => ({
+      code: room.code,
+      phase: room.phase,
+      paused: !!room.paused,
+      roundIndex: room.round ? room.round.index : room.roundIndex,
+      roundTotal: this.cfg.TOTAL_ROUNDS,
+      playerCount: room.players.size,
+      maxPlayers: this.maxPlayers,
+      createdAt: room.createdAt,
+      lastActivity: room.lastActivity,
+      players: [...room.players.values()].map((p) => ({
+        id: p.id,
+        name: p.name,
+        score: p.score,
+        wins: p.wins,
+      })),
+      messages: room.chat.map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        name: m.name || null,
+        text: m.text,
+        at: m.at,
+        correct: !!m.correct,
+      })),
+    }));
+  }
+
+  totals() {
+    let players = 0;
+    for (const room of this.rooms.values()) players += room.players.size;
+    return { rooms: this.rooms.size, players };
+  }
+
+  /** مفتاح الإيقاف: off / entry (الدخول مقفول) / full (الدخول واللعب واقفين). */
+  setKillSwitch(mode) {
+    const next = String(mode || '');
+    if (!['off', 'entry', 'full'].includes(next)) {
+      return { ok: false, error: 'وضع مش معروف — استخدم off أو entry أو full' };
+    }
+    this.killSwitch = next;
+    for (const room of this.rooms.values()) {
+      if (next === 'full') this.freeze(room);
+      else this.thaw(room);
+    }
+    for (const room of this.rooms.values()) this.broadcast(room);
+    return { ok: true, mode: next };
+  }
+
+  /** بيسقّف الأوضة: بيوقف كل التايمرات ويسيب الوقت الباقي محفوظ. */
+  freeze(room) {
+    if (!room || room.paused || !this.rooms.has(room.code)) return;
+    room.paused = true;
+    const now = Date.now();
+    if (room.timers.round) {
+      clearTimeout(room.timers.round);
+      room.timers.round = null;
+      room.resumeRoundMs = room.round && room.round.endsAt ? Math.max(0, room.round.endsAt - now) : 0;
+    }
+    if (room.timers.next) {
+      clearTimeout(room.timers.next);
+      room.timers.next = null;
+      room.resumeNextMs = this.cfg.ROUND_PAUSE_MS || 3000;
+    }
+    if (room.timers.autoStart) {
+      clearTimeout(room.timers.autoStart);
+      room.timers.autoStart = null;
+    }
+  }
+
+  /** بيفك التوقف: التايمرات ترجع بالوقت اللي فاضل. */
+  thaw(room) {
+    if (!room || !room.paused) return;
+    room.paused = false;
+    const now = Date.now();
+
+    if (room.round && room.phase === 'playing' && room.resumeRoundMs != null) {
+      room.round.endsAt = now + room.resumeRoundMs;
+      clearTimeout(room.timers.round);
+      const timer = setTimeout(() => this.endRound(room, null), room.resumeRoundMs);
+      if (timer.unref) timer.unref();
+      room.timers.round = timer;
+    }
+    room.resumeRoundMs = null;
+
+    if (room.phase === 'roundEnd') {
+      clearTimeout(room.timers.next);
+      const wait = room.resumeNextMs == null ? (this.cfg.ROUND_PAUSE_MS || 3000) : room.resumeNextMs;
+      const timer = setTimeout(() => this.startRound(room), wait);
+      if (timer.unref) timer.unref();
+      room.timers.next = timer;
+    }
+    room.resumeNextMs = null;
+
+    if (room.phase === 'lobby') this.scheduleAutoStart(room);
+  }
+
   // ---------- أدوات ----------
 
   roomOf(socket) {
@@ -557,6 +778,7 @@ class Rooms {
     const round = room.round;
     return {
       phase: room.phase,
+      paused: !!room.paused,
       roundTotal: this.cfg.TOTAL_ROUNDS,
       roundSeconds: this.cfg.ROUND_SECONDS,
       roundIndex: Math.min(round ? round.index : room.roundIndex, this.cfg.TOTAL_ROUNDS),

@@ -180,6 +180,20 @@ input[type="text"]:focus { border-color: var(--turq); box-shadow: 0 0 0 3px rgba
 .progress-bar { height: 100%; width: 100%; background: linear-gradient(90deg, var(--turq), #3CB9A6); border-radius: 999px; transition: width .2s linear; }
 .progress-bar.low { background: linear-gradient(90deg, #C0392B, #E07A5F); }
 
+/* kill switch: بانر لما الإدارة توقف اللعب */
+.paused-banner {
+  margin: 10px 16px 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #FBE7E4;
+  border: 1px solid #F0C6C0;
+  color: #B3261E;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.paused-banner[hidden] { display: none; }
+
 .proverb-card {
   margin: 10px 16px 8px;
   background: var(--card);
